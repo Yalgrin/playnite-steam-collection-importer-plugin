@@ -6,6 +6,13 @@ You can import the collections by using a main menu option or game context menu.
 have [Steam library plugin](https://playnite.link/addons.html#SteamLibrary_Builtin) installed, you also need to be
 logged in to Steam.
 
+Optional features (enabled in the settings):
+
+* support for [Steam Family Group](https://github.com/Antaneyes/SteamFamilyLibrary) library plugin. If enabled, the
+  games from mentioned plugin will be treated the same as games imported by the official Steam plugin (for the purposes
+  of this plugin)
+* automatic import on library update
+
 Only the regular collections are imported, dynamic collections are ignored.
 
 ## Donate

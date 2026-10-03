@@ -1,7 +1,7 @@
 ﻿Id: Yalgrin_SteamCollectionImporter
 Name: Steam Collection Importer
 Author: Yalgrin
-Version: 0.1.0
+Version: 0.2.0
 Module: SteamCollectionImporter.dll
 Type: GenericPlugin
 Icon: icon.png
