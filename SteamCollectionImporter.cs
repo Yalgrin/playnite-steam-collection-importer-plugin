@@ -3,18 +3,25 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Windows;
+using System.Windows.Controls;
 using Playnite.SDK;
 using Playnite.SDK.Events;
 using Playnite.SDK.Models;
 using Playnite.SDK.Plugins;
 using SteamCollectionImporter.Exceptions;
+using SteamCollectionImporter.Settings;
 
 namespace SteamCollectionImporter
 {
-    // ReSharper disable once UnusedType.Global
+    // ReSharper disable once ClassNeverInstantiated.Global
     public class SteamCollectionImporter : GenericPlugin
     {
         private static readonly Guid SteamPluginId = Guid.Parse("cb91dfc9-b977-43bf-8e70-55f46e410fab");
+        private static readonly Guid SteamFamilyGroupPluginId = Guid.Parse("961a2c92-6384-4d00-b5e7-66f4b70ac37c");
+
+        private const string SteamFamilyGroupCategory = "Steam Family";
+
+        private const string NotificationId = "Yalgrin-SteamCollectionImporter-Notification";
 
         private static readonly ILogger Logger = LogManager.GetLogger();
 
@@ -22,13 +29,26 @@ namespace SteamCollectionImporter
 
         private IPlayniteAPI Api { get; }
 
+        private SteamCollectionImporterViewModel Settings { get; }
+
         public SteamCollectionImporter(IPlayniteAPI api) : base(api)
         {
             Api = api;
+            Settings = new SteamCollectionImporterViewModel(this);
             Properties = new GenericPluginProperties
             {
-                HasSettings = false
+                HasSettings = true
             };
+        }
+
+        public override ISettings GetSettings(bool firstRunSettings)
+        {
+            return Settings;
+        }
+
+        public override UserControl GetSettingsView(bool firstRunSettings)
+        {
+            return new SimpleSyncPluginSettingsView();
         }
 
         public override IEnumerable<MainMenuItem> GetMainMenuItems(GetMainMenuItemsArgs args)
@@ -61,7 +81,7 @@ namespace SteamCollectionImporter
 
         public override IEnumerable<GameMenuItem> GetGameMenuItems(GetGameMenuItemsArgs args)
         {
-            if (args.Games.All(g => g.PluginId != SteamPluginId))
+            if (args.Games.All(g => !IsSupported(g)))
             {
                 yield break;
             }
@@ -105,19 +125,14 @@ namespace SteamCollectionImporter
                     return;
                 }
 
-                var importedCategories = ImportCategories();
-
                 var addedCategories = 0;
                 var changedGames = 0;
 
-                var db = Api.Database;
-                using (db.BufferedUpdate())
-                {
-                    var categoryNameToId = PrepareCategories(importedCategories, ref addedCategories);
-                    ModifyGames(gameIds, importedCategories, categoryNameToId, ref changedGames);
-                }
+                DoActualImport(gameIds, ref addedCategories, ref changedGames);
 
-                Api.Dialogs.ShowMessage(FormatSuccessMessage(addedCategories, changedGames), caption,
+                Api.Dialogs.ShowMessage(
+                    FormatSuccessMessage(addedCategories, changedGames, "LOC_Yalgrin_SteamCollectionImporter_Done"),
+                    caption,
                     MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (SteamLibraryNotFoundException e)
@@ -131,6 +146,56 @@ namespace SteamCollectionImporter
                 Logger.Error(e, "Failed to import collections");
                 Api.Dialogs.ShowErrorMessage(ResourceProvider.GetString("LOC_Yalgrin_SteamCollectionImporter_Error"),
                     caption);
+            }
+        }
+
+        public override void OnLibraryUpdated(OnLibraryUpdatedEventArgs args)
+        {
+            if (!Settings.Settings.ImportOnLibraryUpdate)
+            {
+                return;
+            }
+
+            try
+            {
+                var addedCategories = 0;
+                var changedGames = 0;
+
+                DoActualImport(null, ref addedCategories, ref changedGames);
+
+                Api.Notifications.Remove(NotificationId);
+                Api.Notifications.Add(new NotificationMessage(NotificationId,
+                    FormatSuccessMessage(addedCategories, changedGames,
+                        "LOC_Yalgrin_SteamCollectionImporter_Notification_ImportSuccessful"),
+                    NotificationType.Info));
+            }
+            catch (SteamLibraryNotFoundException e)
+            {
+                Logger.Error(e, "Failed to import collections");
+                Api.Notifications.Remove(NotificationId);
+                Api.Notifications.Add(new NotificationMessage(NotificationId,
+                    GetLocalizedString("LOC_Yalgrin_SteamCollectionImporter_Notification_NoSteamLibrary"),
+                    NotificationType.Error));
+            }
+            catch (Exception e)
+            {
+                Logger.Error(e, "Failed to import collections");
+                Api.Notifications.Remove(NotificationId);
+                Api.Notifications.Add(new NotificationMessage(NotificationId,
+                    GetLocalizedString("LOC_Yalgrin_SteamCollectionImporter_Notification_Error"),
+                    NotificationType.Error));
+            }
+        }
+
+        private void DoActualImport(List<Guid> gameIds, ref int addedCategories, ref int changedGames)
+        {
+            var importedCategories = ImportCategories();
+
+            var db = Api.Database;
+            using (db.BufferedUpdate())
+            {
+                var categoryNameToId = PrepareCategories(importedCategories, ref addedCategories);
+                ModifyGames(gameIds, importedCategories, categoryNameToId, ref changedGames);
             }
         }
 
@@ -150,22 +215,35 @@ namespace SteamCollectionImporter
             foreach (var importedCollectionName in importCollections.CollectionNames.Where(importedCollectionName =>
                          !categoryNameToId.ContainsKey(importedCollectionName)))
             {
-                Logger.Info($"Adding new category: {importedCollectionName}");
-                db.Categories.Add(new Category(importedCollectionName));
+                AddCategory(ref addedCategories, importedCollectionName, db, categoryNameToId);
+            }
 
-                var category = db.Categories.FirstOrDefault(c => c.Name == importedCollectionName);
-                if (category != null)
-                {
-                    categoryNameToId.Add(category.Name, category.Id);
-                    addedCategories++;
-                }
-                else
-                {
-                    throw new Exception("Failed to add new category");
-                }
+            if (Settings.Settings.EnableSteamFamilyGroupIntegration &&
+                Settings.Settings.KeepSteamFamilyCategory &&
+                !categoryNameToId.ContainsKey(SteamFamilyGroupCategory))
+            {
+                AddCategory(ref addedCategories, SteamFamilyGroupCategory, db, categoryNameToId);
             }
 
             return categoryNameToId;
+        }
+
+        private static void AddCategory(ref int addedCategories, string importedCollectionName, IGameDatabaseAPI db,
+            Dictionary<string, Guid> categoryNameToId)
+        {
+            Logger.Info($"Adding new category: {importedCollectionName}");
+            db.Categories.Add(new Category(importedCollectionName));
+
+            var category = db.Categories.FirstOrDefault(c => c.Name == importedCollectionName);
+            if (category != null)
+            {
+                categoryNameToId.Add(category.Name, category.Id);
+                addedCategories++;
+            }
+            else
+            {
+                throw new Exception("Failed to add new category");
+            }
         }
 
         private void ModifyGames(List<Guid> gameIds, ImportedCollections importedCategories,
@@ -174,7 +252,7 @@ namespace SteamCollectionImporter
             var db = Api.Database;
             foreach (var game in db.Games)
             {
-                if (game.PluginId != SteamPluginId || (gameIds != null && !gameIds.Contains(game.Id)))
+                if (!IsSupported(game) || (gameIds != null && !gameIds.Contains(game.Id)))
                 {
                     continue;
                 }
@@ -196,6 +274,17 @@ namespace SteamCollectionImporter
                     categoryIds.Add(categoryId);
                 }
 
+                if (Settings.Settings.EnableSteamFamilyGroupIntegration && Settings.Settings.KeepSteamFamilyCategory &&
+                    game.PluginId == SteamFamilyGroupPluginId)
+                {
+                    if (!categoryNameToId.TryGetValue(SteamFamilyGroupCategory, out var categoryId))
+                    {
+                        throw new Exception($"Failed to find category for {SteamFamilyGroupCategory}!");
+                    }
+
+                    categoryIds.Add(categoryId);
+                }
+
                 var gameCategoryIds = game.CategoryIds ?? new List<Guid>();
                 if (categoryIds.Count == gameCategoryIds.Count && categoryIds.SetEquals(gameCategoryIds))
                 {
@@ -210,10 +299,16 @@ namespace SteamCollectionImporter
             }
         }
 
-        private static string FormatSuccessMessage(int addedCategories, int changedGames)
+        private bool IsSupported(Game game)
+        {
+            return game.PluginId == SteamPluginId || (Settings.Settings.EnableSteamFamilyGroupIntegration &&
+                                                      game.PluginId == SteamFamilyGroupPluginId);
+        }
+
+        private static string FormatSuccessMessage(int addedCategories, int changedGames, string messagePrefixKey)
         {
             var stringBuilder = new StringBuilder();
-            stringBuilder.Append(ResourceProvider.GetString("LOC_Yalgrin_SteamCollectionImporter_Done"));
+            stringBuilder.Append(ResourceProvider.GetString(messagePrefixKey));
             if (addedCategories <= 0 && changedGames <= 0)
             {
                 stringBuilder.Append(" ");
@@ -240,6 +335,11 @@ namespace SteamCollectionImporter
 
             var messageBoxText = stringBuilder.ToString();
             return messageBoxText;
+        }
+
+        private string GetLocalizedString(string key)
+        {
+            return Api.Resources.GetString(key);
         }
 
         public override void OnGameInstalled(OnGameInstalledEventArgs args)
@@ -273,11 +373,6 @@ namespace SteamCollectionImporter
         }
 
         public override void OnApplicationStopped(OnApplicationStoppedEventArgs args)
-        {
-            //not used
-        }
-
-        public override void OnLibraryUpdated(OnLibraryUpdatedEventArgs args)
         {
             //not used
         }

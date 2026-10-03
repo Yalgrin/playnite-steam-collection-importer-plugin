@@ -21,4 +21,14 @@
     <sys:String x:Key="LOC_Yalgrin_SteamCollectionImporter_Error">Error occurred while importing collections!</sys:String>
     <sys:String x:Key="LOC_Yalgrin_SteamCollectionImporter_NoSteamLibrary">Failed to import collections, no Steam library plugin found!</sys:String>
 
+    <sys:String x:Key="LOC_Yalgrin_SteamCollectionImporter_Settings_EnableSteamFamilyGroupIntegration">Enable "Steam Family Group" plugin integration</sys:String>
+    <sys:String x:Key="LOC_Yalgrin_SteamCollectionImporter_Settings_KeepSteamFamilyCategory">Keep "Steam Family" category</sys:String>
+    <sys:String x:Key="LOC_Yalgrin_SteamCollectionImporter_Settings_KeepSteamFamilyCategory_Tooltip">"Steam Family Group" adds a category to every imported game. Check this option if you want to prevent the import from removing it.</sys:String>
+    <sys:String x:Key="LOC_Yalgrin_SteamCollectionImporter_Settings_ImportOnLibraryUpdate">Import categories on library update</sys:String>
+    <sys:String x:Key="LOC_Yalgrin_SteamCollectionImporter_Settings_ImportOnLibraryUpdate_Tooltip">This operation WILL overwrite categories in all Steam games!</sys:String>
+
+    <sys:String x:Key="LOC_Yalgrin_SteamCollectionImporter_Notification_Error">Steam Collection Importer - Error occurred while importing collections!</sys:String>
+    <sys:String x:Key="LOC_Yalgrin_SteamCollectionImporter_Notification_NoSteamLibrary">Steam Collection Importer - Failed to import collections, no Steam library plugin found!</sys:String>
+    <sys:String x:Key="LOC_Yalgrin_SteamCollectionImporter_Notification_ImportSuccessful">Steam Collection Importer - Import successful.</sys:String>
+
 </ResourceDictionary>

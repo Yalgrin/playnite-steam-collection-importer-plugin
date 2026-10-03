@@ -1,0 +1,34 @@
+﻿<UserControl x:Class="SteamCollectionImporter.Settings.SimpleSyncPluginSettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:settings="clr-namespace:SteamCollectionImporter.Settings"
+             mc:Ignorable="d"
+             d:DesignHeight="400" d:DesignWidth="600"
+             d:DataContext="{d:DesignInstance settings:SteamCollectionImporterViewModel}">
+
+    <StackPanel Margin="20">
+        <CheckBox DockPanel.Dock="Top"
+                  IsChecked="{Binding Settings.EnableSteamFamilyGroupIntegration}"
+                  Content="{DynamicResource LOC_Yalgrin_SteamCollectionImporter_Settings_EnableSteamFamilyGroupIntegration}" />
+
+        <StackPanel Orientation="Horizontal" Margin="0,15,5,0" HorizontalAlignment="Left">
+            <CheckBox DockPanel.Dock="Top"
+                      IsChecked="{Binding Settings.KeepSteamFamilyCategory}"
+                      Content="{DynamicResource LOC_Yalgrin_SteamCollectionImporter_Settings_KeepSteamFamilyCategory}" />
+            <TextBlock Margin="5,0" Text="ℹ"
+                       ToolTip="{DynamicResource LOC_Yalgrin_SteamCollectionImporter_Settings_KeepSteamFamilyCategory_Tooltip}">
+            </TextBlock>
+        </StackPanel>
+
+        <StackPanel Orientation="Horizontal" Margin="0,15,5,0" HorizontalAlignment="Left">
+            <CheckBox DockPanel.Dock="Top"
+                      IsChecked="{Binding Settings.ImportOnLibraryUpdate}"
+                      Content="{DynamicResource LOC_Yalgrin_SteamCollectionImporter_Settings_ImportOnLibraryUpdate}" />
+            <TextBlock Margin="5,0" Text="ℹ"
+                       ToolTip="{DynamicResource LOC_Yalgrin_SteamCollectionImporter_Settings_ImportOnLibraryUpdate_Tooltip}">
+            </TextBlock>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

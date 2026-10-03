@@ -12,6 +12,7 @@
         <TargetFrameworkVersion>v4.6.2</TargetFrameworkVersion>
         <FileAlignment>512</FileAlignment>
         <Deterministic>true</Deterministic>
+        <ToolboxExe>$(TOOLBOX_P10_EXE)</ToolboxExe>
     </PropertyGroup>
     <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
         <DebugSymbols>true</DebugSymbols>
@@ -53,6 +54,10 @@
     <ItemGroup>
         <Compile Include="CollectionImporter.cs"/>
         <Compile Include="Exceptions\SteamLibraryNotFoundException.cs"/>
+        <Compile Include="Settings\SteamCollectionImporterSettings.cs"/>
+        <Compile Include="Settings\SteamCollectionImporterSettingsView.xaml.cs">
+            <DependentUpon>SteamCollectionImporterSettingsView.xaml</DependentUpon>
+        </Compile>
         <Compile Include="SteamCollectionImporter.cs"/>
         <Compile Include="Properties\AssemblyInfo.cs"/>
     </ItemGroup>
@@ -72,6 +77,10 @@
             <Generator>MSBuild:Compile</Generator>
             <SubType>Designer</SubType>
         </Page>
+        <Page Include="Settings\SteamCollectionImporterSettingsView.xaml">
+            <SubType>Designer</SubType>
+            <Generator>MSBuild:Compile</Generator>
+        </Page>
     </ItemGroup>
     <ItemGroup>
         <None Include="icon.png">
@@ -84,4 +93,21 @@
         <Content Include="README.md"/>
     </ItemGroup>
     <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets"/>
+
+    <Target Name="CleanOldPackedPlugins" BeforeTargets="BeforeClean">
+        <RemoveDir Directories="packed"/>
+    </Target>
+
+    <Target Name="PackPlugin" AfterTargets="AfterBuild">
+        <Warning
+                Condition="'$(ToolboxExe)' == ''"
+                Text="Skipping plugin packaging because the TOOLBOX_P10_EXE environment variable is not set."/>
+        <Warning
+                Condition="'$(ToolboxExe)' != '' and !Exists('$(ToolboxExe)')"
+                Text="Skipping plugin packaging because TOOLBOX_P10_EXE points to a missing file: $(ToolboxExe)"/>
+        <Exec
+                Condition="'$(ToolboxExe)' != '' and Exists('$(ToolboxExe)')"
+                Command='"$(ToolboxExe)" pack "$([System.String]::Copy($(OutDir)).TrimEnd(`\`))" "$(ProjectDir)\packed\"'
+                WorkingDirectory="$(ProjectDir)"/>
+    </Target>
 </Project>
